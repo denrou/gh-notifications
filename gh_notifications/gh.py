@@ -8,6 +8,7 @@ import subprocess
 from dataclasses import dataclass
 
 _PR_URL_RE = re.compile(r"/repos/([^/]+)/([^/]+)/pulls/(\d+)$")
+_NUMBER_RE = re.compile(r"/(?:pulls|issues)/(\d+)$")
 
 # GraphQL field selection shared by every pull request in a batched query.
 _PR_FRAGMENT = """
@@ -131,6 +132,12 @@ class Notification:
             return None
         return m.group(1), m.group(2), int(m.group(3))
 
+    @property
+    def number(self) -> int | None:
+        """Number of the issue or pull request the notification is about."""
+        m = _NUMBER_RE.search(self.subject_url or "")
+        return int(m.group(1)) if m else None
+
     def _is_new(self, timestamp: str | None) -> bool:
         """True when timestamp is later than the last time the thread was read."""
         if not timestamp:
@@ -178,8 +185,11 @@ class Notification:
         return self.updated_at.split("T")[0]
 
     def html_url(self) -> str | None:
-        """Convert API URL to browser URL."""
-        url = self.latest_comment_url or self.subject_url
+        """Browser URL of the subject, derived from its API URL without a request.
+
+        A release's page needs its tag, which only page_url() finds.
+        """
+        url = self.subject_url
         if not url:
             return None
         return (
@@ -293,7 +303,31 @@ def mark_all_read(last_read_at: str | None = None) -> None:
         raise RuntimeError(f"Failed to mark all as read: {result.stderr.strip()}")
 
 
+def fetch_notification(thread_id: str) -> Notification:
+    result = _run_gh(f"notifications/threads/{thread_id}", check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"Failed to fetch {thread_id}: {result.stderr.strip()}")
+    return Notification.from_json(json.loads(result.stdout))
+
+
+def page_url(notification: Notification) -> str:
+    """Browser URL of the latest comment on the subject, or of the subject itself.
+
+    The API knows it: a comment's page is the subject's with an anchor, which
+    the comment's API URL does not give.
+    """
+    api_url = notification.latest_comment_url or notification.subject_url
+    if not api_url:
+        # A check suite or a discussion has no subject URL.
+        return f"https://github.com/{notification.repo}"
+    result = _run_gh(api_url, "--jq", ".html_url", check=False)
+    url = result.stdout.strip()
+    if result.returncode != 0 or not url:
+        raise RuntimeError(
+            f"Failed to find the page of {notification.id}: {result.stderr.strip()}"
+        )
+    return url
+
+
 def open_in_browser(notification: Notification) -> None:
-    url = notification.html_url()
-    if url:
-        subprocess.run(["open", url], check=False)
+    subprocess.run(["open", page_url(notification)], check=False)

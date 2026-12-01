@@ -83,6 +83,28 @@ gh alias set notifications --shell 'gh-notifications --on-change ~/bin/refresh-s
 
 The command's output is discarded, since it would draw over the screen; if it fails, its exit code shows in the status line.
 
+A status bar can also list the notifications and open them. `--json` prints the unread notifications, the list the TUI shows, without opening it:
+
+```json
+[
+  {
+    "id": "27744557473",
+    "repo": "denrou/gh-prs",
+    "type": "PullRequest",
+    "number": 57,
+    "title": "feat!: --json lists the attention view, and --count is gone",
+    "reason": "review_requested",
+    "updatedAt": "2026-12-01T21:59:44Z"
+  }
+]
+```
+
+`number` is `null` for a subject that is neither an issue nor a pull request. `open <id>` opens a notification's page at its latest comment and marks it read, then runs `--on-change`, so a click in a menu does what `o` and `r` do here:
+
+```bash
+gh notifications open 27744557473
+```
+
 ## Releasing
 
 Bump `version` in `pyproject.toml`, commit, then push a matching tag:
