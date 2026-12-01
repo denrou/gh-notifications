@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-gh-notifications = "gh_notifications.app:main"
+gh-notifications = "gh_notifications.cli:main"
 
 [build-system]
 requires = ["hatchling"]

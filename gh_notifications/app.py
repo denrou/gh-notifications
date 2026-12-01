@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
-import subprocess
-from importlib.metadata import version
-
 from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
@@ -14,6 +10,7 @@ from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import DataTable, Footer, Header, Input, Label, Static
 
+from gh_notifications.cli import run_on_change
 from gh_notifications.gh import (
     REVIEW_DECISION_LABELS,
     REVIEW_STATE_LABELS,
@@ -444,23 +441,19 @@ class NotificationsApp(App[None]):
         """Run the --on-change command; return why it failed, if it did."""
         if not self._on_change:
             return None
-        # Deliberate: its output would draw over the TUI, so it goes nowhere.
-        result = subprocess.run(
-            self._on_change,
-            shell=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        if result.returncode != 0:
-            return f"--on-change command exited with {result.returncode}"
-        return None
+        return run_on_change(self._on_change)
 
     def action_open_browser(self) -> None:
         n = self._get_current_notification()
         if n:
+            self._do_open_browser(n)
+
+    @work(thread=True)
+    def _do_open_browser(self, n: Notification) -> None:
+        try:
             open_in_browser(n)
+        except RuntimeError as e:
+            self._update_status(str(e))
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         # The focused DataTable consumes Enter before app bindings run, so the
@@ -487,28 +480,3 @@ class NotificationsApp(App[None]):
     def action_refresh_list(self) -> None:
         self._selected.clear()
         self._load_notifications()
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        prog="gh-notifications",
-        description="TUI for GitHub notifications powered by gh CLI.",
-    )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version=f"%(prog)s {version('gh-notifications')}",
-    )
-    parser.add_argument(
-        "--on-change",
-        metavar="COMMAND",
-        help="shell command to run after notifications are marked read or "
-        "unsubscribed, e.g. to refresh a status bar showing the unread count",
-    )
-    args = parser.parse_args()
-    app = NotificationsApp(on_change=args.on_change)
-    app.run()
-
-
-if __name__ == "__main__":
-    main()
