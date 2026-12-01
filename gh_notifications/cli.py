@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from importlib.metadata import version
+from typing import TypedDict
 
 from gh_notifications.gh import (
     Notification,
@@ -33,7 +34,19 @@ def run_on_change(command: str) -> str | None:
     return None
 
 
-def _summary(n: Notification) -> dict:
+class NotificationSummary(TypedDict):
+    """A notification as --json prints it, the shape a status bar reads."""
+
+    id: str
+    repo: str
+    type: str
+    number: int | None
+    title: str
+    reason: str
+    updatedAt: str
+
+
+def _summary(n: Notification) -> NotificationSummary:
     return {
         "id": n.id,
         "repo": n.repo,
@@ -77,6 +90,7 @@ def _thread_id(value: str) -> str:
 
 
 def main() -> None:
+    """Start the TUI, or run the one-shot command the arguments name."""
     parser = argparse.ArgumentParser(
         prog="gh-notifications",
         description="TUI for GitHub notifications powered by gh CLI.",

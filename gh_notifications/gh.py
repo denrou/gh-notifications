@@ -304,6 +304,7 @@ def mark_all_read(last_read_at: str | None = None) -> None:
 
 
 def fetch_notification(thread_id: str) -> Notification:
+    """Fetch one notification thread, read or not."""
     result = _run_gh(f"notifications/threads/{thread_id}", check=False)
     if result.returncode != 0:
         raise RuntimeError(f"Failed to fetch {thread_id}: {result.stderr.strip()}")
@@ -314,20 +315,26 @@ def page_url(notification: Notification) -> str:
     """Browser URL of the latest comment on the subject, or of the subject itself.
 
     The API knows it: a comment's page is the subject's with an anchor, which
-    the comment's API URL does not give.
+    the comment's API URL does not give. A deleted comment falls back to the
+    subject.
     """
-    api_url = notification.latest_comment_url or notification.subject_url
-    if not api_url:
+    api_urls = [
+        u for u in (notification.latest_comment_url, notification.subject_url) if u
+    ]
+    if not api_urls:
         # A check suite or a discussion has no subject URL.
         return f"https://github.com/{notification.repo}"
-    result = _run_gh(api_url, "--jq", ".html_url", check=False)
-    url = result.stdout.strip()
-    if result.returncode != 0 or not url:
-        raise RuntimeError(
-            f"Failed to find the page of {notification.id}: {result.stderr.strip()}"
-        )
-    return url
+    for api_url in api_urls:
+        result = _run_gh(api_url, "--jq", ".html_url", check=False)
+        if result.returncode == 0 and (url := result.stdout.strip()):
+            return url
+    raise RuntimeError(
+        f"Failed to find the page of {notification.id}: {result.stderr.strip()}"
+    )
 
 
 def open_in_browser(notification: Notification) -> None:
-    subprocess.run(["open", page_url(notification)], check=False)
+    url = page_url(notification)
+    result = subprocess.run(["open", url], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"Failed to open {url}: {result.stderr.strip()}")
