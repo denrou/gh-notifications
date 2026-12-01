@@ -13,7 +13,7 @@ A terminal UI for GitHub notifications, built with [Textual](https://textual.tex
 Latest release:
 
 ```bash
-uv tool install gh-notifications --from git+https://github.com/denrou/gh-notifications.git@v0.3.0
+uv tool install gh-notifications --from git+https://github.com/denrou/gh-notifications.git@v0.4.0
 ```
 
 Or the tip of `main`:
@@ -107,10 +107,10 @@ gh notifications open 27744557473
 
 ## Releasing
 
-Bump `version` in `pyproject.toml`, commit, then push a matching tag:
+A `chore: release X.Y.Z` pull request bumps the version (`uv version X.Y.Z`) and the tag pinned above. Once it is merged, tag its merge commit and push the tag:
 
 ```bash
-git tag -a v0.2.0 -m "v0.2.0" && git push origin main v0.2.0
+git tag -a v0.4.0 -m "v0.4.0" <merge commit> && git push origin v0.4.0
 ```
 
 The [Release workflow](.github/workflows/release.yml) checks that the tag matches the version, lints, builds the sdist and wheel, and publishes them as a GitHub Release with generated notes.
